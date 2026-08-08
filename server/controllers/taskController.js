@@ -142,8 +142,8 @@ exports.deleteTask = async (req, res) => {
 
 exports.rollover = async (req, res) => {
     try {
-        // Today in YYYY-MM-DD
-        const todayStr = new Date().toISOString().split('T')[0];
+        // Accept today's date from the client to avoid timezone mismatch
+        const todayStr = req.body.todayDate || new Date().toISOString().split('T')[0];
 
         const oldTasksRes = await db.query(
             'SELECT * FROM tasks WHERE user_id = $1 AND completed = false AND target_date < $2',

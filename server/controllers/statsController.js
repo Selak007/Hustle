@@ -104,7 +104,8 @@ function isConsecutive(date1Str, date2Str) {
 
 exports.planTomorrow = async (req, res) => {
     try {
-        const todayStr = new Date().toISOString().split('T')[0];
+        // Accept today's date from the client to avoid timezone mismatch
+        const todayStr = req.body.todayDate || new Date().toISOString().split('T')[0];
         
         await db.query(
             `INSERT INTO daily_logs (user_id, log_date, next_day_planned) 

@@ -8,10 +8,12 @@ const Tasks = {
         this.scoreValue = document.getElementById('score-value');
         this.streakValue = document.getElementById('streak-value');
 
-        this.todayDate = new Date().toISOString().split('T')[0];
-        const tomorrow = new Date();
+        // Use local timezone formatting to avoid UTC date shift
+        const now = new Date();
+        this.todayDate = this.toLocalDateStr(now);
+        const tomorrow = new Date(now);
         tomorrow.setDate(tomorrow.getDate() + 1);
-        this.tomorrowDate = tomorrow.toISOString().split('T')[0];
+        this.tomorrowDate = this.toLocalDateStr(tomorrow);
 
         this.bindEvents();
         this.bootSequence();
@@ -126,9 +128,10 @@ const Tasks = {
     },
     async planTomorrow() {
         try {
-            const res = await window.API.post('/api/stats/plan-tomorrow');
+            const res = await window.API.post('/api/stats/plan-tomorrow', { todayDate: this.todayDate });
             if (res.success) {
                 window.App.showToast('Briefing locked in for tomorrow', 'success');
+                this.updateScore();
                 if (window.Heatmap) window.Heatmap.refresh();
             } else {
                 window.App.showToast(res.error || 'Failed to lock in', 'error');
@@ -139,7 +142,7 @@ const Tasks = {
     },
     async rolloverTasks() {
         try {
-            await window.API.post('/api/tasks/rollover');
+            await window.API.post('/api/tasks/rollover', { todayDate: this.todayDate });
         } catch (err) {
             console.error('Rollover failed', err);
         }
@@ -166,6 +169,12 @@ const Tasks = {
             }
         };
         window.requestAnimationFrame(step);
+    },
+    toLocalDateStr(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
     },
     escapeHtml(unsafe) {
         return unsafe

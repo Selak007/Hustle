@@ -12,6 +12,13 @@ const Heatmap = {
             }
         });
     },
+    // Timezone-safe date formatter — always uses LOCAL time, not UTC
+    toLocalDateStr(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    },
     async refresh() {
         try {
             const res = await window.API.get(`/api/stats/heatmap?year=${this.currentYear}`);
@@ -36,10 +43,9 @@ const Heatmap = {
 
         // Generate all days for the year
         const year = this.currentYear;
-        const startDate = new Date(year, 0, 1); // Jan 1
-        const endDate = new Date(year, 11, 31); // Dec 31
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const startDate = new Date(year, 0, 1); // Jan 1 local
+        const endDate = new Date(year, 11, 31); // Dec 31 local
+        const todayStr = this.toLocalDateStr(new Date());
 
         // Adjust start to the previous Sunday (so grid starts on Sunday)
         const startDay = startDate.getDay(); // 0=Sun, 1=Mon...
@@ -79,9 +85,10 @@ const Heatmap = {
         let cellIndex = 0;
 
         while (currentDate <= gridEnd) {
-            const dateStr = currentDate.toISOString().split('T')[0];
+            // Use LOCAL date string — fixes timezone offset bug
+            const dateStr = this.toLocalDateStr(currentDate);
             const dayData = dataMap[dateStr];
-            const isFuture = currentDate > today;
+            const isFuture = dateStr > todayStr;
             const isCurrentYear = currentDate.getFullYear() === year;
 
             // Track month changes for labels
@@ -101,7 +108,6 @@ const Heatmap = {
             let level = 0;
 
             if (!isCurrentYear || isFuture) {
-                // Outside current year or future date
                 cell.className = 'heatmap-cell level-empty';
             } else if (dayData && dayData.nextDayPlanned) {
                 if (dayData.score <= 0) level = 1;
