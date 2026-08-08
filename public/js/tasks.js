@@ -38,6 +38,13 @@ const Tasks = {
         });
     },
     async bootSequence() {
+        // Recalculate dates in case we just crossed midnight
+        const now = new Date();
+        this.todayDate = this.toLocalDateStr(now);
+        const tomorrow = new Date(now);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        this.tomorrowDate = this.toLocalDateStr(tomorrow);
+
         await this.rolloverTasks();
         this.loadTasks(this.todayDate, this.todayList);
         this.loadTasks(this.tomorrowDate, this.tomorrowList);

@@ -497,7 +497,7 @@ input[type="password"]:focus {
 .heatmap-months {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 17px;
+    grid-auto-columns: 14px;
     gap: 3px;
     padding-left: 40px;
     margin-bottom: 2px;

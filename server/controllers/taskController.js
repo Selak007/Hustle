@@ -16,13 +16,12 @@ const recalculateDailyScore = async (userId, dateStr) => {
     const isPast = dateStr < todayStr;
 
     for (const t of tasks) {
-        if (t.completed) {
-            // Only count as completed if user actually completed it (completed_at is set)
-            // Rollover-completed tasks have completed_at = NULL — don't give +5 for those
-            if (t.completed_at !== null) {
-                completedCount++;
-            }
+        if (t.completed && t.completed_at !== null) {
+            // User actually completed the task today
+            completedCount++;
         } else {
+            // Task was either not completed, OR it was rolled over to the next day
+            // (Rolled over tasks are marked completed=true, completed_at=null)
             // Only count as missed if the day has already passed
             if (isPast) {
                 missedCount++;

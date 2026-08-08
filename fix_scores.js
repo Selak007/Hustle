@@ -17,8 +17,8 @@ const pool = new Pool({
     const past = dateStr < ts;
     
     for (const t of tRes.rows) {
-      if (t.completed) {
-        if (t.completed_at !== null) c++;
+      if (t.completed && t.completed_at !== null) {
+        c++;
       } else {
         if (past) m++;
       }
