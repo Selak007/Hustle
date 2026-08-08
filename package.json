@@ -1,0 +1,12 @@
+{
+  "name": "hustle",
+  "version": "1.0.0",
+  "description": "Hustle - Daily Task Manager & Progress Tracker",
+  "scripts": {
+    "build": "cd server && npm install",
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
