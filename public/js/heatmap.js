@@ -125,7 +125,7 @@ const Heatmap = {
             cell.style.animationDelay = `${cellIndex * 2}ms`;
 
             // Tooltip events
-            if (isCurrentYear && !isFuture) {
+            if (isCurrentYear) {
                 cell.addEventListener('mouseenter', () => {
                     const score = dayData ? dayData.score : 0;
                     const completed = dayData ? (dayData.tasksCompleted || 0) : 0;

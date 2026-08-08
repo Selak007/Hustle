@@ -1,7 +1,6 @@
 const db = require('../config/db');
 
 const recalculateDailyScore = async (userId, dateStr) => {
-    // get all tasks for the day
     const tasksRes = await db.query(
         'SELECT completed, rolled_over, completed_at FROM tasks WHERE user_id = $1 AND target_date = $2',
         [userId, dateStr]
@@ -11,31 +10,23 @@ const recalculateDailyScore = async (userId, dateStr) => {
     let completedCount = 0;
     let missedCount = 0;
 
+    // Determine if this date has already passed (only count missed for past days)
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+    const isPast = dateStr < todayStr;
+
     for (const t of tasks) {
         if (t.completed) {
-            // Check if it was just rolled over. In rollover, we mark old tasks as completed but don't give +5.
-            // Wait, "mark old tasks as completed (so they don't rollover again) but DON'T give +5 for them".
-            // We can determine this by checking if it's completed but has a rolled over equivalent?
-            // Actually, if an old task is rolled over, it's marked as completed. We can just add a boolean flag 'was_rolled_over' or similar to 'tasks'. 
-            // Wait, the prompt says "new task for today with rolled_over=true". The old task is marked completed.
-            // To not give +5 for old rolled over tasks, we can perhaps just not count it if it was marked as rolled_over_from. But we don't have that field.
-            // Wait, if an old task is marked as completed during rollover, we can maybe set completed=true, but we can't easily distinguish it from a normally completed task unless we add a column.
-            // The prompt says: "Mark old tasks as completed (so they don't rollover again) but DON'T give +5 for them."
-            // But we don't have a specific column for "rolled_away". We only have `rolled_over` which is for the *new* task.
-            // Let's assume if it's completed but we don't want to count it, maybe we can just count it based on completed_at? Or maybe if it's past target_date?
-            // If completed_at > target_date + 1 day? No.
-            // Let's calculate: score = (completed_count * 5) - (incomplete_count * 5)
-            // But wait, the rollover action marks the old task as completed. How do we distinguish it?
-            // "Mark old tasks as completed (so they don't rollover again) but DON'T give +5 for them."
-            // If the schema only has: id, user_id, text, target_date, completed, rolled_over, original_date, created_at, completed_at
-            // If an old task is completed via rollover, it might not have completed_at set, or we can leave completed_at = NULL to distinguish it.
-            // "completeTask(id): toggle completed, set completed_at"
-            // So if it's completed by user, completed_at is set. If by rollover, completed_at is NULL!
+            // Only count as completed if user actually completed it (completed_at is set)
+            // Rollover-completed tasks have completed_at = NULL — don't give +5 for those
             if (t.completed_at !== null) {
                 completedCount++;
             }
         } else {
-            missedCount++;
+            // Only count as missed if the day has already passed
+            if (isPast) {
+                missedCount++;
+            }
         }
     }
 
