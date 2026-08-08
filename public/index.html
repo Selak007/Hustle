@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Hustle - Daily Task Manager & Progress Tracker">
+    <title>Hustle</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <!-- Auth Section -->
+    <section id="auth-section" class="active">
+        <div class="auth-card glass-panel">
+            <h1 class="logo glow-text">HUSTLE</h1>
+            <p class="subtitle">CONSTRUCT NEW ENTITY / INITIALIZE SESSION</p>
+            
+            <div id="login-view" class="auth-view active">
+                <form id="login-form">
+                    <div class="input-group">
+                        <label for="login-email">AGENT ID // EMAIL</label>
+                        <input type="email" id="login-email" required placeholder="agent@hustle.net">
+                    </div>
+                    <div class="input-group">
+                        <label for="login-password">DECRYPTION KEY // PASSWORD</label>
+                        <input type="password" id="login-password" required placeholder="••••••••">
+                    </div>
+                    <div class="options">
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="remember-me">
+                            <span class="checkmark"></span>
+                            MAINTAIN LINK
+                        </label>
+                    </div>
+                    <button type="submit" class="btn-primary">→ INITIALIZE SESSION</button>
+                </form>
+                <div class="toggle-view">
+                    <p>NO ACTIVE NODE? <a href="#" id="show-signup">CONSTRUCT NEW ENTITY</a></p>
+                </div>
+            </div>
+
+            <div id="signup-view" class="auth-view hidden">
+                <form id="signup-form">
+                    <div class="input-group">
+                        <label for="signup-username">HANDLE // USERNAME</label>
+                        <input type="text" id="signup-username" required placeholder="Neo">
+                    </div>
+                    <div class="input-group">
+                        <label for="signup-email">AGENT ID // EMAIL</label>
+                        <input type="email" id="signup-email" required placeholder="agent@hustle.net">
+                    </div>
+                    <div class="input-group">
+                        <label for="signup-password">DECRYPTION KEY // PASSWORD</label>
+                        <input type="password" id="signup-password" required placeholder="Min 6 chars">
+                    </div>
+                    <button type="submit" class="btn-primary">→ CONSTRUCT ENTITY</button>
+                </form>
+                <div class="toggle-view">
+                    <p>SYSTEM ESTABLISHED? <a href="#" id="show-login">INITIALIZE SESSION</a></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Dashboard Section -->
+    <section id="dashboard-section" class="hidden">
+        <nav class="top-bar glass-panel">
+            <div class="logo glow-text">HUSTLE</div>
+            <div class="stats">
+                <div class="stat-badge score-badge" id="score-badge">SCORE: <span id="score-value">0</span></div>
+                <div class="stat-badge streak-badge" id="streak-badge">STREAK: <span id="streak-value">0</span> 🔥</div>
+            </div>
+            <button id="logout-btn" class="btn-icon">LOGOUT // EXIT</button>
+        </nav>
+
+        <main class="dashboard-grid">
+            <div class="panel today-panel glass-panel">
+                <h2 class="panel-title">TODAY'S MISSIONS</h2>
+                <form id="add-task-form" class="add-task-form">
+                    <input type="text" id="new-task-input" placeholder="Enter objective..." required>
+                    <button type="submit" class="btn-add">+</button>
+                </form>
+                <ul id="today-tasks" class="task-list">
+                    <!-- Tasks injected here -->
+                </ul>
+            </div>
+
+            <div class="panel tomorrow-panel glass-panel">
+                <h2 class="panel-title">TOMORROW'S BRIEFING</h2>
+                <form id="add-tomorrow-task-form" class="add-task-form">
+                    <input type="text" id="new-tomorrow-task-input" placeholder="Plan ahead..." required>
+                    <button type="submit" class="btn-add">+</button>
+                </form>
+                <ul id="tomorrow-tasks" class="task-list">
+                    <!-- Tasks injected here -->
+                </ul>
+                <div class="panel-footer">
+                    <button id="plan-tomorrow-btn" class="btn-accent-pink">LOCK IN BRIEFING</button>
+                </div>
+            </div>
+        </main>
+
+        <section class="heatmap-section glass-panel">
+            <h2 class="panel-title">PROGRESS MATRIX</h2>
+            <div class="heatmap-container">
+                <div id="heatmap-grid" class="heatmap-grid">
+                    <!-- Heatmap injected here -->
+                </div>
+                <div class="heatmap-legend">
+                    <span>INACTIVE</span>
+                    <div class="legend-scale">
+                        <div class="cell level-0"></div>
+                        <div class="cell level-1"></div>
+                        <div class="cell level-2"></div>
+                        <div class="cell level-3"></div>
+                        <div class="cell level-4"></div>
+                    </div>
+                    <span>ACTIVE</span>
+                </div>
+            </div>
+            <div id="heatmap-tooltip" class="heatmap-tooltip hidden"></div>
+        </section>
+    </section>
+
+    <!-- Scripts -->
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/tasks.js"></script>
+    <script src="js/heatmap.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
