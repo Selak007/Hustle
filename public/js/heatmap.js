@@ -1,14 +1,20 @@
 const Heatmap = {
     init() {
         this.grid = document.getElementById('heatmap-grid');
-        this.tooltip = document.getElementById('heatmap-tooltip');
+        this.panel = document.getElementById('heatmap-panel');
+        this.panelClose = document.getElementById('heatmap-panel-close');
         this.currentYear = new Date().getFullYear();
         this.refresh();
 
-        document.addEventListener('mousemove', (e) => {
-            if (!this.tooltip.classList.contains('hidden')) {
-                this.tooltip.style.left = e.pageX + 15 + 'px';
-                this.tooltip.style.top = e.pageY - 10 + 'px';
+        // Close panel on close button click
+        if (this.panelClose) {
+            this.panelClose.addEventListener('click', () => this.closePanel());
+        }
+
+        // Close panel when clicking outside the heatmap section
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.heatmap-cell') && !e.target.closest('#heatmap-panel')) {
+                this.closePanel();
             }
         });
     },
@@ -26,58 +32,85 @@ const Heatmap = {
                 this.renderHeatmap(res.data);
             }
         } catch (err) {
-            // If no data yet, render empty grid
             this.renderHeatmap([]);
         }
+    },
+    openPanel(dateStr, dayData) {
+        if (!this.panel) return;
+        const score = dayData ? dayData.score : 0;
+        const completed = dayData ? (dayData.tasksCompleted || 0) : 0;
+        const missed = dayData ? (dayData.tasksMissed || 0) : 0;
+        const planned = dayData ? dayData.nextDayPlanned : false;
+        const todayStr = this.toLocalDateStr(new Date());
+        const isFuture = dateStr > todayStr;
+
+        const scoreColor = score > 0 ? 'var(--accent-green)' : score < 0 ? 'var(--accent-red)' : 'var(--text-secondary)';
+        const scorePrefix = score > 0 ? '+' : '';
+
+        this.panel.innerHTML = `
+            <button id="heatmap-panel-close" class="panel-close">✕</button>
+            <div class="panel-date">${this.formatDate(dateStr)}</div>
+            ${isFuture ? `
+                <div class="panel-stat"><span class="panel-label">STATUS</span><span class="panel-val" style="color:var(--text-secondary)">Future</span></div>
+            ` : dayData ? `
+                <div class="panel-stat"><span class="panel-label">SCORE</span><span class="panel-val" style="color:${scoreColor}">${scorePrefix}${score}</span></div>
+                <div class="panel-stat"><span class="panel-label">DONE</span><span class="panel-val" style="color:var(--accent-green)">${completed}</span></div>
+                <div class="panel-stat"><span class="panel-label">MISSED</span><span class="panel-val" style="color:var(--accent-red)">${missed}</span></div>
+                <div class="panel-stat"><span class="panel-label">PLANNED</span><span class="panel-val">${planned ? '<span style="color:var(--accent-green)">✓ Yes</span>' : '<span style="color:var(--accent-red)">✗ No</span>'}</span></div>
+            ` : `
+                <div class="panel-stat"><span class="panel-label">STATUS</span><span class="panel-val" style="color:var(--text-secondary)">No activity</span></div>
+            `}
+        `;
+
+        // Re-bind close on dynamically created button
+        const closeBtn = this.panel.querySelector('#heatmap-panel-close');
+        if (closeBtn) closeBtn.addEventListener('click', () => this.closePanel());
+
+        this.panel.classList.add('open');
+    },
+    closePanel() {
+        if (this.panel) this.panel.classList.remove('open');
     },
     renderHeatmap(data) {
         this.grid.innerHTML = '';
 
-        // Build a lookup map from API data: { 'YYYY-MM-DD': { score, nextDayPlanned, ... } }
+        // Build a lookup map from API data
         const dataMap = {};
         if (Array.isArray(data)) {
-            data.forEach(day => {
-                dataMap[day.date] = day;
-            });
+            data.forEach(day => { dataMap[day.date] = day; });
         }
 
-        // Generate all days for the year
         const year = this.currentYear;
-        const startDate = new Date(year, 0, 1); // Jan 1 local
-        const endDate = new Date(year, 11, 31); // Dec 31 local
+        const startDate = new Date(year, 0, 1);
+        const endDate = new Date(year, 11, 31);
         const todayStr = this.toLocalDateStr(new Date());
 
-        // Adjust start to the previous Sunday (so grid starts on Sunday)
-        const startDay = startDate.getDay(); // 0=Sun, 1=Mon...
+        // Adjust start to the previous Sunday
+        const startDay = startDate.getDay();
         const gridStart = new Date(startDate);
         gridStart.setDate(gridStart.getDate() - startDay);
 
         // Adjust end to the next Saturday
         const endDay = endDate.getDay();
         const gridEnd = new Date(endDate);
-        if (endDay < 6) {
-            gridEnd.setDate(gridEnd.getDate() + (6 - endDay));
-        }
+        if (endDay < 6) gridEnd.setDate(gridEnd.getDate() + (6 - endDay));
 
         // Create month labels container
         const monthLabels = document.createElement('div');
         monthLabels.className = 'heatmap-months';
         
-        // Create day labels (Mon, Wed, Fri)
+        // Create day labels
         const dayLabelsContainer = document.createElement('div');
         dayLabelsContainer.className = 'heatmap-day-labels';
-        const dayNames = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
-        dayNames.forEach(name => {
+        ['', 'Mon', '', 'Wed', '', 'Fri', ''].forEach(name => {
             const label = document.createElement('span');
             label.textContent = name;
             dayLabelsContainer.appendChild(label);
         });
 
-        // Create the grid wrapper
         const gridWrapper = document.createElement('div');
         gridWrapper.className = 'heatmap-grid-inner';
 
-        // Track weeks and months for labels
         let currentDate = new Date(gridStart);
         let weekIndex = 0;
         let lastMonth = -1;
@@ -85,25 +118,21 @@ const Heatmap = {
         let cellIndex = 0;
 
         while (currentDate <= gridEnd) {
-            // Use LOCAL date string — fixes timezone offset bug
             const dateStr = this.toLocalDateStr(currentDate);
             const dayData = dataMap[dateStr];
             const isFuture = dateStr > todayStr;
             const isCurrentYear = currentDate.getFullYear() === year;
 
-            // Track month changes for labels
             if (currentDate.getDay() === 0) {
                 const month = currentDate.getMonth();
                 if (month !== lastMonth && isCurrentYear) {
-                    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
-                                       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
                     monthPositions.push({ name: monthNames[month], week: weekIndex });
                     lastMonth = month;
                 }
                 weekIndex++;
             }
 
-            // Create cell
             const cell = document.createElement('div');
             let level = 0;
 
@@ -120,29 +149,14 @@ const Heatmap = {
             }
 
             cell.dataset.date = dateStr;
-
-            // Staggered animation
             cell.style.animationDelay = `${cellIndex * 2}ms`;
+            cell.title = dateStr; // basic tooltip for accessibility
 
-            // Tooltip events
+            // Click to open side panel
             if (isCurrentYear) {
-                cell.addEventListener('mouseenter', () => {
-                    const score = dayData ? dayData.score : 0;
-                    const completed = dayData ? (dayData.tasksCompleted || 0) : 0;
-                    const missed = dayData ? (dayData.tasksMissed || 0) : 0;
-                    const planned = dayData ? dayData.nextDayPlanned : false;
-                    
-                    this.tooltip.innerHTML = `
-                        <strong>${this.formatDate(dateStr)}</strong><br>
-                        Score: <span style="color: ${score >= 0 ? 'var(--accent-green)' : 'var(--accent-red)'}">${score >= 0 ? '+' : ''}${score}</span><br>
-                        Completed: ${completed} | Missed: ${missed}<br>
-                        Planned: ${planned ? '✓ Yes' : '✗ No'}
-                    `;
-                    this.tooltip.classList.remove('hidden');
-                });
-
-                cell.addEventListener('mouseleave', () => {
-                    this.tooltip.classList.add('hidden');
+                cell.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.openPanel(dateStr, dayData);
                 });
             }
 
@@ -151,7 +165,7 @@ const Heatmap = {
             currentDate.setDate(currentDate.getDate() + 1);
         }
 
-        // Build month labels with proper positioning
+        // Build month labels
         monthPositions.forEach(pos => {
             const label = document.createElement('span');
             label.textContent = pos.name;
@@ -159,7 +173,6 @@ const Heatmap = {
             monthLabels.appendChild(label);
         });
 
-        // Assemble the final layout
         this.grid.innerHTML = '';
         this.grid.appendChild(monthLabels);
 
@@ -171,7 +184,7 @@ const Heatmap = {
     },
     formatDate(dateStr) {
         const d = new Date(dateStr + 'T00:00:00');
-        return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+        return d.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' });
     }
 };
 

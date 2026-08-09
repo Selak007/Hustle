@@ -91,7 +91,7 @@ const Tasks = {
         const checkbox = li.querySelector(`#${checkboxId}`);
         checkbox.addEventListener('change', async (e) => {
             try {
-                const res = await window.API.patch(`/api/tasks/${task.id}/complete`);
+                const res = await window.API.patch(`/api/tasks/${task.id}/complete`, { todayDate: window.Tasks.todayDate });
                 if (res.success) {
                     if (res.data.completed) {
                         li.classList.add('completed');
@@ -100,6 +100,7 @@ const Tasks = {
                         li.classList.remove('completed');
                     }
                     this.updateScore();
+                    if (window.Heatmap) window.Heatmap.refresh();
                 }
             } catch (err) {
                 e.target.checked = !e.target.checked; // Revert
@@ -110,11 +111,12 @@ const Tasks = {
         const deleteBtn = li.querySelector('.btn-delete');
         deleteBtn.addEventListener('click', async () => {
             try {
-                const res = await window.API.delete(`/api/tasks/${task.id}`);
+                const res = await window.API.delete(`/api/tasks/${task.id}`, { todayDate: window.Tasks.todayDate });
                 if (res.success) {
                     li.style.animation = 'fadeOutRight 0.3s ease forwards';
                     setTimeout(() => li.remove(), 300);
                     this.updateScore();
+                    if (window.Heatmap) window.Heatmap.refresh();
                 }
             } catch (err) {
                 window.App.showToast('Failed to delete task', 'error');
@@ -124,9 +126,8 @@ const Tasks = {
     async addTask(text, targetDate, container) {
         if (!text.trim()) return;
         try {
-            const res = await window.API.post('/api/tasks', { text, targetDate });
+            const res = await window.API.post('/api/tasks', { text, targetDate, todayDate: this.todayDate });
             if (res.success) {
-                // Prepend or append depending on logic, let's append for now
                 this.renderTask(res.data, container);
             }
         } catch (err) {

@@ -47,8 +47,8 @@ const API = {
     patch(url, body) {
         return this.request(url, { method: 'PATCH', body: JSON.stringify(body) });
     },
-    delete(url) {
-        return this.request(url, { method: 'DELETE' });
+    delete(url, body) {
+        return this.request(url, { method: 'DELETE', body: body ? JSON.stringify(body) : undefined });
     }
 };
 

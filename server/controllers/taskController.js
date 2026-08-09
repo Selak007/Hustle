@@ -1,6 +1,8 @@
 const db = require('../config/db');
 
-const recalculateDailyScore = async (userId, dateStr) => {
+// clientTodayStr is the user's local date passed from the frontend (YYYY-MM-DD)
+// This prevents timezone issues on UTC-based servers like Render
+const recalculateDailyScore = async (userId, dateStr, clientTodayStr) => {
     const tasksRes = await db.query(
         'SELECT completed, rolled_over, completed_at FROM tasks WHERE user_id = $1 AND target_date = $2',
         [userId, dateStr]
@@ -10,19 +12,17 @@ const recalculateDailyScore = async (userId, dateStr) => {
     let completedCount = 0;
     let missedCount = 0;
 
-    // Determine if this date has already passed (only count missed for past days)
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+    // Use the client's today string if provided, else fall back to UTC server date
+    const todayStr = clientTodayStr || new Date().toISOString().split('T')[0];
     const isPast = dateStr < todayStr;
 
     for (const t of tasks) {
         if (t.completed && t.completed_at !== null) {
-            // User actually completed the task today
+            // User actually completed the task
             completedCount++;
         } else {
-            // Task was either not completed, OR it was rolled over to the next day
-            // (Rolled over tasks are marked completed=true, completed_at=null)
-            // Only count as missed if the day has already passed
+            // Not completed OR rolled over (completed=true, completed_at=null)
+            // Only penalize if the day has already passed
             if (isPast) {
                 missedCount++;
             }
@@ -60,7 +60,7 @@ exports.getTasks = async (req, res) => {
 
 exports.addTask = async (req, res) => {
     try {
-        const { text, targetDate } = req.body;
+        const { text, targetDate, todayDate } = req.body;
         if (!text || !targetDate) {
             return res.status(400).json({ success: false, error: 'Text and targetDate are required' });
         }
@@ -76,7 +76,7 @@ exports.addTask = async (req, res) => {
             [req.user.id, targetDate]
         );
 
-        await recalculateDailyScore(req.user.id, targetDate);
+        await recalculateDailyScore(req.user.id, targetDate, todayDate);
 
         res.status(201).json({ success: true, data: result.rows[0] });
     } catch (error) {
@@ -87,6 +87,7 @@ exports.addTask = async (req, res) => {
 exports.completeTask = async (req, res) => {
     try {
         const { id } = req.params;
+        const { todayDate } = req.body;
         const taskRes = await db.query('SELECT * FROM tasks WHERE id = $1 AND user_id = $2', [id, req.user.id]);
         
         if (taskRes.rows.length === 0) {
@@ -102,7 +103,9 @@ exports.completeTask = async (req, res) => {
             [newCompleted, newCompletedAt, id]
         );
 
-        await recalculateDailyScore(req.user.id, task.target_date.toISOString().split('T')[0]);
+        // Use the task's date string from DB (stored as local date by client)
+        const taskDateStr = task.target_date.toISOString().split('T')[0];
+        await recalculateDailyScore(req.user.id, taskDateStr, todayDate);
 
         res.json({ success: true, data: updated.rows[0] });
     } catch (error) {
@@ -113,6 +116,7 @@ exports.completeTask = async (req, res) => {
 exports.deleteTask = async (req, res) => {
     try {
         const { id } = req.params;
+        const { todayDate } = req.body;
         const taskRes = await db.query('SELECT * FROM tasks WHERE id = $1 AND user_id = $2', [id, req.user.id]);
         
         if (taskRes.rows.length === 0) {
@@ -120,9 +124,10 @@ exports.deleteTask = async (req, res) => {
         }
 
         const task = taskRes.rows[0];
+        const taskDateStr = task.target_date.toISOString().split('T')[0];
         
         await db.query('DELETE FROM tasks WHERE id = $1', [id]);
-        await recalculateDailyScore(req.user.id, task.target_date.toISOString().split('T')[0]);
+        await recalculateDailyScore(req.user.id, taskDateStr, todayDate);
 
         res.json({ success: true, data: { id } });
     } catch (error) {
@@ -132,7 +137,7 @@ exports.deleteTask = async (req, res) => {
 
 exports.rollover = async (req, res) => {
     try {
-        // Accept today's date from the client to avoid timezone mismatch
+        // Accept today's date from the client to avoid timezone mismatch on UTC servers
         const todayStr = req.body.todayDate || new Date().toISOString().split('T')[0];
 
         const oldTasksRes = await db.query(
@@ -152,7 +157,7 @@ exports.rollover = async (req, res) => {
             const dateStr = task.target_date.toISOString().split('T')[0];
             affectedDates.add(dateStr);
             
-            // Mark old task as completed (but leaving completed_at as null so it doesn't get +5)
+            // Mark old task as completed (leaving completed_at as null so it counts as missed, not +5)
             await db.query(
                 'UPDATE tasks SET completed = true WHERE id = $1',
                 [task.id]
@@ -167,17 +172,17 @@ exports.rollover = async (req, res) => {
             newTasks.push(newTaskRes.rows[0]);
         }
 
-        // Recalculate scores for affected old days
+        // Recalculate scores for affected old days — now with the client's today for correct "past" detection
         for (const dateStr of affectedDates) {
-            await recalculateDailyScore(req.user.id, dateStr);
+            await recalculateDailyScore(req.user.id, dateStr, todayStr);
         }
 
-        // Also ensure today's log exists and recalculate for today
+        // Ensure today's log exists and recalculate
         await db.query(
             'INSERT INTO daily_logs (user_id, log_date) VALUES ($1, $2) ON CONFLICT (user_id, log_date) DO NOTHING',
             [req.user.id, todayStr]
         );
-        await recalculateDailyScore(req.user.id, todayStr);
+        await recalculateDailyScore(req.user.id, todayStr, todayStr);
 
         res.json({ success: true, data: newTasks });
     } catch (error) {
