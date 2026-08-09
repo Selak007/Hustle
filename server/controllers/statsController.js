@@ -16,10 +16,10 @@ exports.getHeatmap = async (req, res) => {
             [req.user.id, year]
         );
 
-        // Convert dates to string YYYY-MM-DD
+        // Convert dates to string YYYY-MM-DD (pg now returns DATE as plain strings via type parser)
         const formattedData = result.rows.map(row => ({
             ...row,
-            date: row.date.toISOString().split('T')[0]
+            date: row.date  // already a string from pg DATE parser
         }));
 
         res.json({ success: true, data: formattedData });
@@ -46,7 +46,7 @@ exports.getSummary = async (req, res) => {
         // Build a date map for streak calculations
         const logMap = {};
         logsResult.rows.forEach(r => {
-            logMap[r.log_date.toISOString().split('T')[0]] = r.next_day_planned;
+            logMap[r.log_date] = r.next_day_planned;  // log_date is already a plain string
         });
 
         // Calculate best streak from sorted dates
@@ -67,21 +67,23 @@ exports.getSummary = async (req, res) => {
             }
         }
 
-        // Calculate current streak going backwards from today (or yesterday)
+        // Calculate current streak going backwards from today (client uses local date; server uses UTC here for streak check only)
         let currentStreak = 0;
-        let checkDate = new Date();
-        let checkDateStr = checkDate.toISOString().split('T')[0];
+        const now = new Date();
+        let checkDateStr = `${now.getUTCFullYear()}-${String(now.getUTCMonth()+1).padStart(2,'0')}-${String(now.getUTCDate()).padStart(2,'0')}`;
         
         // If today isn't logged yet, start from yesterday
         if (!logMap[checkDateStr]) {
-            checkDate.setDate(checkDate.getDate() - 1);
-            checkDateStr = checkDate.toISOString().split('T')[0];
+            const yesterday = new Date(now);
+            yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+            checkDateStr = `${yesterday.getUTCFullYear()}-${String(yesterday.getUTCMonth()+1).padStart(2,'0')}-${String(yesterday.getUTCDate()).padStart(2,'0')}`;
         }
         
         while (logMap[checkDateStr]) {
             currentStreak++;
-            checkDate.setDate(checkDate.getDate() - 1);
-            checkDateStr = checkDate.toISOString().split('T')[0];
+            const d = new Date(checkDateStr + 'T00:00:00Z');
+            d.setUTCDate(d.getUTCDate() - 1);
+            checkDateStr = `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;
         }
 
         res.json({ 

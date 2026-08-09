@@ -18,15 +18,17 @@ const recalculateDailyScore = async (userId, dateStr, clientTodayStr) => {
 
     for (const t of tasks) {
         if (t.completed && t.completed_at !== null) {
-            // User actually completed the task
+            // User genuinely completed this task — award +5
             completedCount++;
-        } else {
-            // Not completed OR rolled over (completed=true, completed_at=null)
-            // Only penalize if the day has already passed
-            if (isPast) {
-                missedCount++;
-            }
+        } else if (t.completed && t.completed_at === null) {
+            // Task was rolled over to the next day — silently skip.
+            // Rolled-over tasks are NOT penalized: the user is still working on them.
+            // (They will be re-evaluated on the day they were rolled to)
+        } else if (!t.completed && isPast) {
+            // Task was truly missed (never completed, never rolled over, day already passed)
+            missedCount++;
         }
+        // else: task is incomplete but day hasn't passed yet → no action
     }
 
     const score = (completedCount * 5) - (missedCount * 5);
@@ -103,9 +105,8 @@ exports.completeTask = async (req, res) => {
             [newCompleted, newCompletedAt, id]
         );
 
-        // Use the task's date string from DB (stored as local date by client)
-        const taskDateStr = task.target_date.toISOString().split('T')[0];
-        await recalculateDailyScore(req.user.id, taskDateStr, todayDate);
+        // target_date is returned as a plain 'YYYY-MM-DD' string by pg (DATE type parser set in db.js)
+        await recalculateDailyScore(req.user.id, task.target_date, todayDate);
 
         res.json({ success: true, data: updated.rows[0] });
     } catch (error) {
@@ -124,10 +125,8 @@ exports.deleteTask = async (req, res) => {
         }
 
         const task = taskRes.rows[0];
-        const taskDateStr = task.target_date.toISOString().split('T')[0];
-        
         await db.query('DELETE FROM tasks WHERE id = $1', [id]);
-        await recalculateDailyScore(req.user.id, taskDateStr, todayDate);
+        await recalculateDailyScore(req.user.id, task.target_date, todayDate);
 
         res.json({ success: true, data: { id } });
     } catch (error) {
@@ -154,17 +153,16 @@ exports.rollover = async (req, res) => {
         const newTasks = [];
 
         for (const task of oldTasks) {
-            const dateStr = task.target_date.toISOString().split('T')[0];
-            affectedDates.add(dateStr);
+            affectedDates.add(task.target_date);
             
-            // Mark old task as completed (leaving completed_at as null so it counts as missed, not +5)
+            // Mark old task as completed (completed_at stays null = rolled over, not penalized)
             await db.query(
                 'UPDATE tasks SET completed = true WHERE id = $1',
                 [task.id]
             );
 
             // Create new task for today
-            const origDate = task.original_date ? task.original_date.toISOString().split('T')[0] : dateStr;
+            const origDate = task.original_date || task.target_date;
             const newTaskRes = await db.query(
                 'INSERT INTO tasks (user_id, text, target_date, rolled_over, original_date) VALUES ($1, $2, $3, true, $4) RETURNING *',
                 [req.user.id, task.text, todayStr, origDate]
