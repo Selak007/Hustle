@@ -29,10 +29,8 @@ const pool = new Pool({
     for (const t of tRes.rows) {
       if (t.completed && t.completed_at !== null) {
         c++; // genuinely completed
-      } else if (t.completed && t.completed_at === null) {
-        // rolled over — no penalty
-      } else if (!t.completed && past) {
-        m++; // truly missed
+      } else if (past) {
+        m++; // missed OR rolled over — both get -5 on the original day
       }
     }
 

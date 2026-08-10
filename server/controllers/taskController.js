@@ -20,12 +20,11 @@ const recalculateDailyScore = async (userId, dateStr, clientTodayStr) => {
         if (t.completed && t.completed_at !== null) {
             // User genuinely completed this task — award +5
             completedCount++;
-        } else if (t.completed && t.completed_at === null) {
-            // Task was rolled over to the next day — silently skip.
-            // Rolled-over tasks are NOT penalized: the user is still working on them.
-            // (They will be re-evaluated on the day they were rolled to)
-        } else if (!t.completed && isPast) {
-            // Task was truly missed (never completed, never rolled over, day already passed)
+        } else if (isPast) {
+            // Day has passed and task was either:
+            // - not completed (completed=false) — truly missed
+            // - rolled over (completed=true, completed_at=null) — missed on this day, carried forward
+            // Both cases get -5 penalty on the original day
             missedCount++;
         }
         // else: task is incomplete but day hasn't passed yet → no action
