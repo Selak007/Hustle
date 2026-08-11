@@ -154,14 +154,24 @@ exports.rollover = async (req, res) => {
         for (const task of oldTasks) {
             affectedDates.add(task.target_date);
             
-            // Mark old task as completed (completed_at stays null = rolled over, not penalized)
+            // Mark old task as completed (completed_at stays null = rolled over, penalized on original day)
             await db.query(
                 'UPDATE tasks SET completed = true WHERE id = $1',
                 [task.id]
             );
 
-            // Create new task for today
+            // Idempotency check: don't create a duplicate if this task was already rolled to today
             const origDate = task.original_date || task.target_date;
+            const existingRes = await db.query(
+                'SELECT id FROM tasks WHERE user_id = $1 AND target_date = $2 AND text = $3 AND rolled_over = true AND original_date = $4',
+                [req.user.id, todayStr, task.text, origDate]
+            );
+            if (existingRes.rows.length > 0) {
+                // Already rolled over — skip to prevent duplicates
+                continue;
+            }
+
+            // Create new task for today
             const newTaskRes = await db.query(
                 'INSERT INTO tasks (user_id, text, target_date, rolled_over, original_date) VALUES ($1, $2, $3, true, $4) RETURNING *',
                 [req.user.id, task.text, todayStr, origDate]
@@ -169,7 +179,7 @@ exports.rollover = async (req, res) => {
             newTasks.push(newTaskRes.rows[0]);
         }
 
-        // Recalculate scores for affected old days — now with the client's today for correct "past" detection
+        // Recalculate scores for affected old days
         for (const dateStr of affectedDates) {
             await recalculateDailyScore(req.user.id, dateStr, todayStr);
         }
